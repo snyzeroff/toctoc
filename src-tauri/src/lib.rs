@@ -5,6 +5,7 @@ mod notif;
 mod pairing;
 mod relay;
 mod sound;
+mod space;
 mod todo;
 
 use config::{Config, Settings};
@@ -54,6 +55,7 @@ pub struct AppState {
     /// mise à jour téléchargée, prête à être installée
     pending_update: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>>,
     update_busy: AtomicBool,
+    space: Mutex<space::Space>,
 }
 
 impl AppState {
@@ -104,6 +106,12 @@ struct Wire {
     /// liste partagée (création ou nouvel état)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     todo: Option<todo::TodoList>,
+    /// canal du message
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ch: Option<String>,
+    /// barre latérale partagée
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    space: Option<space::Space>,
 }
 
 // ───────────────────────── état et fenêtres ─────────────────────────
@@ -268,6 +276,7 @@ fn start_listening(app: &AppHandle) {
                     relay::Event::Open => {
                         opened = true;
                         set_online(&app2, true);
+                        broadcast_space(&app2);
                     }
                     relay::Event::Alive => {}
                     relay::Event::Message { text, attachment: None } => {
@@ -331,6 +340,7 @@ fn handle_plain(app: &AppHandle, key: &[u8; 32], plain: &[u8]) {
             emit_state(app);
         }
     }
+    let channel = incoming_channel(app, msg.ch.as_deref());
     match msg.t.as_str() {
         "ping" | "msg" => {
             let text: Option<String> = msg
@@ -363,9 +373,11 @@ fn handle_plain(app: &AppHandle, key: &[u8; 32], plain: &[u8]) {
                 drawing: msg.drawing,
                 status: "received".into(),
                 todo: None,
+                channel: channel.clone(),
             };
             st.history.lock().unwrap().add(entry.clone());
             emit_msg(app, "add", &entry);
+            note_incoming(app, &channel);
             if dnd {
                 st.log(&format!("{}: reçu, sans alerte (ne pas déranger)", msg.t));
             } else {
@@ -377,6 +389,7 @@ fn handle_plain(app: &AppHandle, key: &[u8; 32], plain: &[u8]) {
                     if msg.t == "ping" {
                         let title = app.state::<AppState>().cfg.lock().unwrap().peer_name.clone();
                         let title = if title.is_empty() { "Toc toc !".to_string() } else { format!("{title} : toc toc !") };
+                        let title = with_channel(app, title, &channel);
                         notif::show_with(app, "ping", &title, &preview_text(text.as_deref().unwrap_or("")), ms, None);
                     } else {
                         let body = match (&text, &image, msg.drawing) {
@@ -384,7 +397,7 @@ fn handle_plain(app: &AppHandle, key: &[u8; 32], plain: &[u8]) {
                             (None, Some(_), true) => "✏️ Dessin".into(),
                             _ => "📷 Image".into(),
                         };
-                        notif::show_with(app, "msg", &peer_label(app), &body, ms, image.clone());
+                        notif::show_with(app, "msg", &with_channel(app, peer_label(app), &channel), &body, ms, image.clone());
                     }
                 }
                 play_sound(app);
@@ -416,16 +429,18 @@ fn handle_plain(app: &AppHandle, key: &[u8; 32], plain: &[u8]) {
                 drawing: false,
                 status: "received".into(),
                 todo: Some(list.clone()),
+                channel: channel.clone(),
             };
             st.history.lock().unwrap().add(entry.clone());
             emit_msg(app, "add", &entry);
+            note_incoming(app, &channel);
             if dnd {
                 st.log("todo: reçue, sans alerte (ne pas déranger)");
             } else {
                 st.log("todo: reçue");
                 if !(window_focused(app, "main") || window_focused(app, "quick")) {
                     let body = format!("📋 {}", list.title.clone().unwrap_or_else(|| preview_text(&list.plain())));
-                    notif::show_with(app, "msg", &peer_label(app), &body, (duration * 1000.0) as u64, None);
+                    notif::show_with(app, "msg", &with_channel(app, peer_label(app), &channel), &body, (duration * 1000.0) as u64, None);
                 }
                 play_sound(app);
             }
@@ -457,6 +472,26 @@ fn handle_plain(app: &AppHandle, key: &[u8; 32], plain: &[u8]) {
                         let _ = transmit(&app2, &back).await;
                     });
                 }
+            }
+        }
+        "space" => {
+            let Some(mut incoming) = msg.space else { return };
+            incoming.sanitize();
+            let (changed, differs) = {
+                let mut sp = st.space.lock().unwrap();
+                let changed = sp.merge(&incoming);
+                if changed {
+                    sp.save(&st.dir);
+                }
+                (changed, *sp != incoming)
+            };
+            if changed {
+                purge_deleted(app);
+                st.log("canaux: barre latérale mise à jour par l'autre");
+                emit_space(app);
+            }
+            if differs {
+                broadcast_space(app);
             }
         }
         "ack" => {
@@ -549,6 +584,7 @@ async fn deliver(app: AppHandle, id: String) {
         drawing: m.drawing,
         name: my_name(&app),
         todo: m.todo.clone(),
+        ch: Some(m.channel.clone()),
         ..Default::default()
     };
     if let Some(img) = &m.image {
@@ -594,6 +630,7 @@ fn add_outgoing(app: &AppHandle, kind: &str, text: Option<String>, image: Option
         drawing,
         status: "sending".into(),
         todo: None,
+        channel: active_channel(app),
     };
     st.history.lock().unwrap().add(m.clone());
     emit_msg(app, "add", &m);
@@ -901,6 +938,7 @@ fn send_todo(app: AppHandle, mut todo: todo::TodoList) -> Result<Msg, String> {
         drawing: false,
         status: "sending".into(),
         todo: Some(todo),
+        channel: active_channel(&app),
     };
     st.history.lock().unwrap().add(m.clone());
     emit_msg(&app, "add", &m);
@@ -942,10 +980,169 @@ fn retry(app: AppHandle, id: String) {
 }
 
 #[tauri::command]
-fn history(app: AppHandle, before: Option<String>, limit: Option<usize>) -> Vec<Msg> {
+fn history(app: AppHandle, channel: Option<String>, before: Option<String>, limit: Option<usize>) -> Vec<Msg> {
+    let channel = channel.unwrap_or_else(|| active_channel(&app));
     let st = app.state::<AppState>();
     let h = st.history.lock().unwrap();
-    h.page(before.as_deref(), limit.unwrap_or(60).clamp(1, 500))
+    h.page(&channel, before.as_deref(), limit.unwrap_or(60).clamp(1, 500))
+}
+
+// ───────────────────────── canaux et dossiers ─────────────────────────
+
+fn active_channel(app: &AppHandle) -> String {
+    let st = app.state::<AppState>();
+    let ch = st.cfg.lock().unwrap().active_channel.clone();
+    if st.space.lock().unwrap().is_channel(&ch) {
+        ch
+    } else {
+        space::GENERAL.into()
+    }
+}
+
+/// Canal d'un message reçu : créé en attendant son nom s'il est inconnu.
+fn incoming_channel(app: &AppHandle, ch: Option<&str>) -> String {
+    let st = app.state::<AppState>();
+    let Some(ch) = ch else { return space::GENERAL.into() };
+    let mut sp = st.space.lock().unwrap();
+    if sp.is_channel(ch) {
+        return ch.into();
+    }
+    if sp.ensure_channel(ch) {
+        sp.save(&st.dir);
+        drop(sp);
+        emit_space(app);
+        return ch.into();
+    }
+    // canal supprimé ici : le message va dans « Général »
+    space::GENERAL.into()
+}
+
+fn with_channel(app: &AppHandle, title: String, channel: &str) -> String {
+    if channel == space::GENERAL {
+        return title;
+    }
+    match app.state::<AppState>().space.lock().unwrap().name_of(channel) {
+        Some(name) => format!("{title} · {name}"),
+        None => title,
+    }
+}
+
+/// Un message vient d'arriver : lu tout de suite si son canal est sous les yeux.
+fn note_incoming(app: &AppHandle, channel: &str) {
+    let watching = (window_focused(app, "main") || window_focused(app, "quick")) && active_channel(app) == channel;
+    if watching {
+        mark_read(app, channel);
+    }
+    emit_space(app);
+}
+
+fn mark_read(app: &AppHandle, channel: &str) {
+    let st = app.state::<AppState>();
+    st.cfg.lock().unwrap().last_read.insert(channel.to_string(), history::now_ms());
+    st.save();
+}
+
+fn purge_deleted(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    let gone = st.space.lock().unwrap().deleted_channels();
+    let mut purged = false;
+    for ch in gone {
+        purged |= st.history.lock().unwrap().purge_channel(&ch);
+    }
+    if active_channel(app) != st.cfg.lock().unwrap().active_channel {
+        st.cfg.lock().unwrap().active_channel = space::GENERAL.into();
+        st.save();
+        purged = true;
+    }
+    if purged {
+        let _ = app.emit("history", json!({ "op": "reload" }));
+    }
+}
+
+fn space_json(app: &AppHandle) -> serde_json::Value {
+    let st = app.state::<AppState>();
+    let last_read = st.cfg.lock().unwrap().last_read.clone();
+    let unread = st.history.lock().unwrap().unread(&last_read);
+    let sp = st.space.lock().unwrap().clone();
+    json!({ "space": sp, "unread": unread, "active": active_channel(app) })
+}
+
+fn emit_space(app: &AppHandle) {
+    let _ = app.emit("space", space_json(app));
+    let total: usize = {
+        let st = app.state::<AppState>();
+        let last_read = st.cfg.lock().unwrap().last_read.clone();
+        let unread = st.history.lock().unwrap().unread(&last_read);
+        unread.values().sum()
+    };
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_title(if total > 0 && cfg!(target_os = "macos") { Some(total.to_string()) } else { None });
+    }
+}
+
+/// Envoie notre barre latérale à l'autre ordinateur (il fusionne).
+fn broadcast_space(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    if st.cfg.lock().unwrap().pairing.is_none() {
+        return;
+    }
+    let dev = st.cfg.lock().unwrap().device_id.clone();
+    let sp = st.space.lock().unwrap().clone();
+    let wire = Wire { t: "space".into(), id: crypto::random_hex(8), from: dev, space: Some(sp), ..Default::default() };
+    let app2 = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = transmit(&app2, &wire).await {
+            app2.state::<AppState>().log(&format!("canaux: envoi impossible ({e})"));
+        }
+    });
+}
+
+#[tauri::command]
+fn space_get(app: AppHandle) -> serde_json::Value {
+    space_json(&app)
+}
+
+/// Crée, renomme, range, colore ou supprime un canal ou un dossier.
+#[tauri::command]
+fn space_op(app: AppHandle, op: space::SpaceOp) -> Result<Option<String>, String> {
+    let st = app.state::<AppState>();
+    let deleting = matches!(op, space::SpaceOp::Delete { .. });
+    let id = {
+        let mut sp = st.space.lock().unwrap();
+        let id = sp.apply(op, history::now_ms(), crypto::random_hex(6));
+        if id.is_some() {
+            sp.save(&st.dir);
+        }
+        id
+    };
+    if id.is_some() {
+        if deleting {
+            purge_deleted(&app);
+        }
+        emit_space(&app);
+        broadcast_space(&app);
+    }
+    Ok(id)
+}
+
+/// Le canal affiché change (fenêtre principale ou rapide).
+#[tauri::command]
+fn set_active(app: AppHandle, channel: String) -> serde_json::Value {
+    let st = app.state::<AppState>();
+    if st.space.lock().unwrap().is_channel(&channel) {
+        st.cfg.lock().unwrap().active_channel = channel.clone();
+        mark_read(&app, &channel);
+        let _ = app.emit("active", &channel);
+    }
+    emit_space(&app);
+    space_json(&app)
+}
+
+#[tauri::command]
+fn mark_active_read(app: AppHandle) {
+    let ch = active_channel(&app);
+    mark_read(&app, &ch);
+    emit_space(&app);
 }
 
 /// Relit une image de l'historique (pour dessiner dessus).
@@ -1045,6 +1242,17 @@ fn notif_done(app: AppHandle, seq: u64) {
 fn notif_click(app: AppHandle, seq: u64, kind: String) {
     notif::hide_if_current(&app, seq);
     if kind == "ping" || kind == "msg" {
+        // on ouvre le canal du dernier message reçu
+        let st = app.state::<AppState>();
+        let last = st.history.lock().unwrap().last_incoming_channel();
+        if let Some(ch) = last {
+            if st.space.lock().unwrap().is_channel(&ch) {
+                st.cfg.lock().unwrap().active_channel = ch.clone();
+                mark_read(&app, &ch);
+                let _ = app.emit("active", &ch);
+                emit_space(&app);
+            }
+        }
         show_quick(&app);
     }
 }
@@ -1280,6 +1488,10 @@ pub fn run() {
             copy_message,
             send_todo,
             todo_op,
+            space_get,
+            space_op,
+            set_active,
+            mark_active_read,
             check_update,
             install_update
         ])
@@ -1298,6 +1510,10 @@ pub fn run() {
             config::save(&dir, &cfg);
             let mut hist = History::load(&dir);
             hist.fail_pending();
+            let space_state = space::Space::load(&dir);
+            for ch in space_state.deleted_channels() {
+                hist.purge_channel(&ch);
+            }
 
             app.manage(AppState {
                 dir,
@@ -1318,6 +1534,7 @@ pub fn run() {
                 shortcut_ok: Mutex::new([true; 3]),
                 pending_update: Mutex::new(None),
                 update_busy: AtomicBool::new(false),
+                space: Mutex::new(space_state),
             });
             let st = handle.state::<AppState>();
             st.log(&format!("démarrage (version {})", env!("CARGO_PKG_VERSION")));
@@ -1327,7 +1544,7 @@ pub fn run() {
 
             let mut main = WebviewWindowBuilder::new(&handle, "main", WebviewUrl::App("index.html".into()))
                 .title("Toc Toc")
-                .inner_size(480.0, 740.0)
+                .inner_size(860.0, 760.0)
                 .min_inner_size(380.0, 500.0)
                 .visible(false)
                 .center();

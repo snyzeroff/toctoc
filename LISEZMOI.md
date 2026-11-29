@@ -88,6 +88,26 @@ faites-la glisser sur la barre des tâches pour la garder visible.
 légère secousse pour un ping). Un clic dessus ouvre la fenêtre rapide pour répondre. Si la
 conversation est déjà ouverte devant vous, seul le son est joué.
 
+**Canaux et dossiers** (barre latérale à gauche de la conversation) : chaque canal a sa propre
+conversation. « Général » existe toujours et contient vos anciens messages.
+
+- **+** en haut de la barre : nouveau canal ou nouveau dossier. Un clic droit sur un dossier permet
+  aussi d'en créer un *dedans* : on peut mettre des dossiers dans des dossiers.
+- **Ranger** : glissez un canal ou un dossier sur un dossier pour le mettre dedans, ou entre deux
+  lignes pour changer l'ordre.
+- **Clic droit** (ou **⋯** au survol) : Renommer (aussi par double-clic), **Couleur et icône…**
+  (une couleur et un emoji au choix), Supprimer. Supprimer un dossier ne perd rien : son contenu
+  remonte d'un niveau. Supprimer un canal efface ses messages chez vous deux (une confirmation est
+  demandée).
+- Une **pastille rouge** compte les messages non lus de chaque canal.
+- Le bouton **▯** en haut à gauche replie ou déplie la barre. Sa **largeur se règle** en tirant son
+  bord droit (double-clic sur le bord : taille d'origine). Dans une fenêtre étroite, la barre
+  s'ouvre par-dessus la conversation.
+- La barre est **la même chez vous deux** : un canal créé, renommé ou rangé par l'un apparaît chez
+  l'autre. Seuls les dossiers ouverts ou fermés et la largeur restent propres à chaque ordinateur.
+- La fenêtre rapide a un petit menu pour choisir le canal ; un clic sur une notification ouvre le
+  canal du message.
+
 **Listes à cocher partagées** : le bouton liste (à droite du crayon) ouvre un petit éditeur.
 Un titre si vous voulez, puis un élément par ligne : **Entrée** crée une nouvelle ligne, **Tab** la
 place en dessous de la précédente (sous-élément), **Maj + Tab** la remonte. Un clic sur la case la

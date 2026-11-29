@@ -95,6 +95,10 @@ pub struct Config {
     pub settings: Settings,
     /// prénom de l'autre, tel qu'il l'a choisi
     pub peer_name: String,
+    /// canal affiché
+    pub active_channel: String,
+    /// dernière lecture de chaque canal (ms)
+    pub last_read: std::collections::HashMap<String, u64>,
 }
 
 impl Default for Config {
@@ -105,6 +109,8 @@ impl Default for Config {
             pairing: None,
             settings: Settings::default(),
             peer_name: String::new(),
+            active_channel: crate::space::GENERAL.into(),
+            last_read: Default::default(),
         }
     }
 }

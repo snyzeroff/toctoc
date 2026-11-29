@@ -18,6 +18,119 @@ let conv = null;
 let composer = null;
 
 $("btn-settings").innerHTML = icon("gear");
+$("btn-sidebar").innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
+
+// ───────── barre latérale ─────────
+let space = null;
+let sidebar = null;
+const narrow = () => innerWidth < 640;
+let sbOpen = (() => {
+  try {
+    return JSON.parse(localStorage.getItem("toc-sidebar") ?? "true");
+  } catch {
+    return true;
+  }
+})();
+function applySidebar() {
+  // fenêtre étroite : la barre passe par-dessus la conversation
+  document.body.classList.toggle("sb-narrow", narrow());
+  document.body.classList.toggle("sb-closed", narrow() ? !document.body.classList.contains("sb-peek") : !sbOpen);
+}
+$("btn-sidebar").onclick = () => {
+  if (narrow()) document.body.classList.toggle("sb-peek");
+  else {
+    sbOpen = !sbOpen;
+    try {
+      localStorage.setItem("toc-sidebar", JSON.stringify(sbOpen));
+    } catch {}
+  }
+  applySidebar();
+};
+$("sb-scrim").onclick = () => {
+  document.body.classList.remove("sb-peek");
+  applySidebar();
+};
+addEventListener("resize", applySidebar);
+applySidebar();
+
+// largeur de la barre : poignée sur son bord droit (double-clic = taille d'origine)
+const SB_DEFAULT = 232;
+function setSbWidth(w, save) {
+  w = Math.round(Math.max(170, Math.min(440, w)));
+  document.body.style.setProperty("--sb-w", w + "px");
+  if (save) {
+    try {
+      localStorage.setItem("toc-sidebar-w", String(w));
+    } catch {}
+  }
+}
+try {
+  setSbWidth(Number(localStorage.getItem("toc-sidebar-w")) || SB_DEFAULT, false);
+} catch {
+  setSbWidth(SB_DEFAULT, false);
+}
+function addSidebarGrip() {
+  const grip = document.createElement("div");
+  grip.className = "sb-resize";
+  grip.title = "Glisser pour changer la largeur (double-clic : taille d'origine)";
+  $("sidebar").append(grip);
+  grip.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    const left = $("sidebar").getBoundingClientRect().left;
+    document.body.classList.add("sb-resizing");
+    const move = (ev) => setSbWidth(ev.clientX - left, false);
+    const up = (ev) => {
+      setSbWidth(ev.clientX - left, true);
+      document.body.classList.remove("sb-resizing");
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+  });
+  grip.addEventListener("dblclick", () => setSbWidth(SB_DEFAULT, true));
+}
+
+function channelNode(id) {
+  return space?.space.nodes.find((n) => n.id === id && !n.deleted);
+}
+function applySpace(d) {
+  space = d;
+  sidebar?.render(d);
+  const cur = conv?.channel && channelNode(conv.channel) ? conv.channel : d.active;
+  if (conv && conv.channel !== cur) conv.setChannel(cur);
+  showChannelTitle();
+}
+function showChannelTitle() {
+  if (!state?.paired || !space) return;
+  const n = channelNode(conv?.channel || space.active);
+  $("title").textContent = n ? n.name : "Général";
+  const ico = $("chan-ico");
+  ico.hidden = false;
+  ico.textContent = n?.icon || "#";
+  ico.classList.toggle("emoji", !!n?.icon);
+  ico.style.color = n?.color || "";
+  document.querySelector(".glyph").style.display = "none";
+  $("subtitle").hidden = !state.peer_name;
+  $("subtitle").textContent = state.peer_name ? "avec " + state.peer_name : "";
+}
+async function selectChannel(id) {
+  if (narrow()) {
+    document.body.classList.remove("sb-peek");
+    applySidebar();
+  }
+  const d = await invoke("set_active", { channel: id });
+  conv.setChannel(id);
+  applySpace(d);
+  composer.focus();
+}
+listen("space", (e) => applySpace(e.payload));
+listen("active", (e) => {
+  if (conv && conv.channel !== e.payload) conv.setChannel(e.payload);
+  if (space) applySpace({ ...space, active: e.payload });
+});
+addEventListener("focus", () => state?.paired && invoke("mark_active_read"));
 document.querySelectorAll("#shortcuts .x").forEach((b) => (b.innerHTML = icon("close")));
 
 // ───────── raccourcis : affichage et enregistrement ─────────
@@ -128,6 +241,13 @@ function render() {
   $("btn-settings").hidden = !state.paired;
   if (!state.paired) $("sheet").hidden = true;
   $("title").textContent = state.paired ? state.peer_name || "Conversation" : "Toc Toc";
+  $("app").hidden = !state.paired;
+  $("btn-sidebar").hidden = !state.paired;
+  if (!state.paired) {
+    $("chan-ico").hidden = true;
+    $("subtitle").hidden = true;
+    document.querySelector(".glyph").style.display = "";
+  } else showChannelTitle();
 
   const pill = $("status");
   pill.hidden = !state.paired;
@@ -201,11 +321,16 @@ async function annotate(m) {
     toast(String(err));
   }
 }
-function startChat() {
+async function startChat() {
   if (!conv) {
     conv = new Toc.Conversation($("conv"), { pageSize: 80, onImage: (m) => Toc.lightbox(m, { onAnnotate: annotate }) });
     composer = new Toc.Composer($("composer"), { toolbar: true, onDraw: () => sendDrawing(null) });
+    sidebar = new TocSidebar($("sidebar"), { onSelect: selectChannel });
+    addSidebarGrip();
   }
+  const d = await invoke("space_get");
+  conv.channel = d.active;
+  applySpace(d);
   conv.load();
   setTimeout(() => composer.focus(), 50);
 }

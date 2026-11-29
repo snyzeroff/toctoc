@@ -124,14 +124,19 @@ window.Toc = (() => {
       this.pageSize = pageSize;
       this.onImage = onImage;
       this.msgs = [];
+      this.older = older;
       this.full = !older;
       this.loading = false;
+      /** canal affiché (null = celui choisi par le programme) */
+      this.channel = null;
       el.classList.add("conv");
       if (older) el.addEventListener("scroll", () => el.scrollTop < 80 && this.loadOlder());
       listen("history", (e) => {
         const { op, msg } = e.payload;
+        if (msg && this.channel && msg.channel !== this.channel) return;
         if (op === "add") this.add(msg);
         else if (op === "update") this.update(msg);
+        else if (op === "reload") this.load();
         else if (op === "clear") {
           this.msgs = [];
           this.render();
@@ -147,16 +152,25 @@ window.Toc = (() => {
       // les images se chargent après coup
       requestAnimationFrame(() => (this.el.scrollTop = this.el.scrollHeight));
     }
+    /** Change de canal et recharge. */
+    setChannel(id) {
+      if (id === this.channel && this.msgs.length) return;
+      this.channel = id;
+      return this.load();
+    }
     async load() {
-      this.msgs = await invoke("history", { limit: this.pageSize });
-      this.full = this.full || this.msgs.length < this.pageSize;
+      const want = this.channel;
+      const msgs = await invoke("history", { channel: want, limit: this.pageSize });
+      if (want !== this.channel) return; // on a changé de canal entre-temps
+      this.msgs = msgs;
+      this.full = !this.older || this.msgs.length < this.pageSize;
       this.render();
       this.toBottom();
     }
     async loadOlder() {
       if (this.loading || this.full || !this.msgs.length) return;
       this.loading = true;
-      const older = await invoke("history", { before: this.msgs[0].id, limit: this.pageSize });
+      const older = await invoke("history", { channel: this.channel, before: this.msgs[0].id, limit: this.pageSize });
       if (older.length < this.pageSize) this.full = true;
       if (older.length) {
         const h = this.el.scrollHeight;

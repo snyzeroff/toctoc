@@ -24,6 +24,7 @@
   .msg { max-width: 88%; }
   .photo { max-height: 180px; }
   .composer { padding: 8px 10px 10px; }
+  #chan { max-width: 170px; font-size: 12.5px; padding: 4px 8px; border-radius: 7px; }
   kbd { font: inherit; font-size: 11px; color: var(--muted); }
   .toast { bottom: 70px; }
 </style>
@@ -33,6 +34,7 @@
   <header data-tauri-drag-region>
     <span id="dot" class="dot" data-tauri-drag-region></span>
     <span id="peer" data-tauri-drag-region>Conversation</span>
+    <select id="chan" title="Canal"></select>
     <button id="btn-expand" class="icon-btn" title="Agrandir la conversation"></button>
     <button id="btn-close" class="icon-btn" title="Fermer (Échap)"></button>
   </header>
@@ -82,14 +84,54 @@ window.addEventListener("blur", () => {
   }, 150);
 });
 
+// ───── choix du canal ─────
+let space = null;
+function fillChannels(d) {
+  space = d;
+  const sel = $("chan");
+  const nodes = d.space.nodes.filter((n) => !n.deleted);
+  const kids = (p) => nodes.filter((n) => (n.parent || null) === p).sort((a, b) => a.order - b.order);
+  sel.innerHTML = "";
+  const walk = (p, depth) => {
+    for (const n of kids(p)) {
+      const pad = "\u00a0\u00a0\u00a0".repeat(depth);
+      const unread = d.unread[n.id] ? "  •" + d.unread[n.id] : "";
+      const o = new Option(pad + (n.icon ? n.icon + " " : n.kind === "folder" ? "📁 " : "# ") + n.name + unread, n.id);
+      if (n.kind === "folder") o.disabled = true;
+      sel.add(o);
+      if (n.kind === "folder") walk(n.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  sel.value = conv.channel || d.active;
+}
+$("chan").onchange = async (e) => {
+  const d = await invoke("set_active", { channel: e.target.value });
+  conv.setChannel(e.target.value);
+  fillChannels(d);
+  composer.focus();
+};
+listen("space", (e) => fillChannels(e.payload));
+listen("active", (e) => {
+  if (conv.channel !== e.payload) conv.setChannel(e.payload);
+  if (space) fillChannels({ ...space, active: e.payload });
+});
+async function syncChannel() {
+  const d = await invoke("space_get");
+  conv.channel = d.active;
+  fillChannels(d);
+  await conv.load();
+}
+
 listen("quick-open", () => {
   refresh();
-  conv.load();
+  syncChannel();
+  invoke("mark_active_read");
   composer.focus();
 });
 listen("state", refresh);
 refresh();
-conv.load();
+syncChannel();
 </script>
 </body>
 </html>
