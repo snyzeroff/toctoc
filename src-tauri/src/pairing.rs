@@ -68,23 +68,23 @@ pub async fn run(app: AppHandle, code: String, host: bool) -> Result<Pairing, St
     let wait = if host { 600 } else { 25 };
     let deadline = tokio::time::Instant::now() + Duration::from_secs(wait);
     let timeout_msg = if host {
-        "Le code a expiré. Créez-en un nouveau."
+        "The code has expired. Create a new one."
     } else {
-        "Code introuvable. Vérifiez-le, et que l'autre ordinateur affiche bien ce code."
+        "Code not found. Check it, and that the other computer is showing this code."
     };
 
     loop {
         let ev = tokio::time::timeout_at(deadline, rx.recv())
             .await
             .map_err(|_| timeout_msg.to_string())?
-            .ok_or_else(|| "Appairage interrompu.".to_string())?;
+            .ok_or_else(|| "Pairing interrupted.".to_string())?;
         match ev {
             relay::Event::Open => {
                 if !sent_pake {
                     let msg = RdvMsg { t: "pake".into(), from: dev.clone(), m: crypto::b64(&my_msg) };
                     relay::publish(&http, &relay_url, &topic, serde_json::to_string(&msg).unwrap())
                         .await
-                        .map_err(|_| "Pas de connexion Internet.".to_string())?;
+                        .map_err(|_| "No Internet connection.".to_string())?;
                     sent_pake = true;
                 }
             }
@@ -99,7 +99,7 @@ pub async fn run(app: AppHandle, code: String, host: bool) -> Result<Pairing, St
                         if let (Some(s), Some(bytes)) = (state.take(), crypto::unb64(&m.m)) {
                             let shared = s
                                 .finish(&bytes)
-                                .map_err(|_| "Échange de clés invalide. Recommencez.".to_string())?;
+                                .map_err(|_| "Invalid key exchange. Please try again.".to_string())?;
                             let k = crypto::session_keys(&shared);
                             let confirm = RdvMsg {
                                 t: "confirm".into(),
@@ -108,7 +108,7 @@ pub async fn run(app: AppHandle, code: String, host: bool) -> Result<Pairing, St
                             };
                             relay::publish(&http, &relay_url, &topic, serde_json::to_string(&confirm).unwrap())
                                 .await
-                                .map_err(|_| "Pas de connexion Internet.".to_string())?;
+                                .map_err(|_| "No Internet connection.".to_string())?;
                             keys = Some(k);
                         }
                     }

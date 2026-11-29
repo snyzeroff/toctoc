@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Toc Toc – message rapide</title>
+<title>Toc Toc – quick message</title>
 <link rel="stylesheet" href="style.css">
 <style>
   html, body { background: transparent; }
@@ -34,9 +34,9 @@
   <header data-tauri-drag-region>
     <span id="dot" class="dot" data-tauri-drag-region></span>
     <span id="peer" data-tauri-drag-region>Conversation</span>
-    <select id="chan" title="Canal"></select>
-    <button id="btn-expand" class="icon-btn" title="Agrandir la conversation"></button>
-    <button id="btn-close" class="icon-btn" title="Fermer (Échap)"></button>
+    <select id="chan" title="Channel"></select>
+    <button id="btn-expand" class="icon-btn" title="Expand conversation"></button>
+    <button id="btn-close" class="icon-btn" title="Close (Esc)"></button>
   </header>
   <div id="conv"></div>
   <div id="composer"></div>
@@ -63,7 +63,7 @@ async function refresh() {
   const s = await invoke("get_state");
   $("peer").textContent = s.peer_name || "Conversation";
   $("dot").classList.toggle("on", s.online);
-  $("dot").title = s.online ? "Connecté" : "Hors ligne";
+  $("dot").title = s.online ? "Connected" : "Offline";
 }
 
 $("btn-expand").onclick = () => invoke("open_main", { intent: null });

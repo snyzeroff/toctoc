@@ -2,12 +2,12 @@ const { invoke, listen, icon, toast } = Toc;
 const $ = (id) => document.getElementById(id);
 
 const SOUNDS = [
-  ["goutte", "Goutte"],
-  ["carillon", "Carillon"],
-  ["bulle", "Bulle"],
-  ["cloche", "Cloche"],
-  ["toctoc", "Toc toc"],
-  ["none", "Aucun son"],
+  ["goutte", "Drop"],
+  ["carillon", "Chime"],
+  ["bulle", "Bubble"],
+  ["cloche", "Bell"],
+  ["toctoc", "Knock knock"],
+  ["none", "No sound"],
 ];
 
 let state = null;
@@ -72,7 +72,7 @@ try {
 function addSidebarGrip() {
   const grip = document.createElement("div");
   grip.className = "sb-resize";
-  grip.title = "Glisser pour changer la largeur (double-clic : taille d'origine)";
+  grip.title = "Drag to resize (double-click: original size)";
   $("sidebar").append(grip);
   grip.addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -105,7 +105,7 @@ function applySpace(d) {
 function showChannelTitle() {
   if (!state?.paired || !space) return;
   const n = channelNode(conv?.channel || space.active);
-  $("title").textContent = n ? n.name : "Général";
+  $("title").textContent = n ? n.name : "General";
   const ico = $("chan-ico");
   ico.hidden = false;
   ico.textContent = n?.icon || "#";
@@ -113,7 +113,7 @@ function showChannelTitle() {
   ico.style.color = n?.color || "";
   document.querySelector(".glyph").style.display = "none";
   $("subtitle").hidden = !state.peer_name;
-  $("subtitle").textContent = state.peer_name ? "avec " + state.peer_name : "";
+  $("subtitle").textContent = state.peer_name ? "with " + state.peer_name : "";
 }
 async function selectChannel(id) {
   if (narrow()) {
@@ -135,12 +135,12 @@ document.querySelectorAll("#shortcuts .x").forEach((b) => (b.innerHTML = icon("c
 
 // ───────── raccourcis : affichage et enregistrement ─────────
 function accelLabel(accel) {
-  if (!accel) return "Aucun";
+  if (!accel) return "None";
   const mac = state?.mac;
   const names = {
     CmdOrCtrl: mac ? "⌘" : "Ctrl", Cmd: "⌘", Super: mac ? "⌘" : "Win", Ctrl: mac ? "⌃" : "Ctrl",
-    Alt: mac ? "⌥" : "Alt", Shift: mac ? "⇧" : "Maj", Space: "Espace", Enter: "Entrée",
-    ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Backquote: "²", Comma: ",",
+    Alt: mac ? "⌥" : "Alt", Shift: mac ? "⇧" : "Shift", Space: "Space", Enter: "Enter",
+    ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Backquote: "`", Comma: ",",
     Period: ".", Slash: "/", Semicolon: ";", Quote: "'", Minus: "-", Equal: "=",
   };
   return accel.split("+").map((p) => names[p] ?? p).join(mac ? " " : " + ");
@@ -170,9 +170,9 @@ function accelFromEvent(e) {
   else if (/^Digit\d$/.test(e.code)) key = e.code.slice(5);
   else if (/^F\d{1,2}$/.test(e.code)) key = e.code;
   else if (SPECIAL.includes(e.code)) key = e.code;
-  if (!key) return { error: "Cette touche ne peut pas servir de raccourci." };
+  if (!key) return { error: "This key can't be used as a shortcut." };
   if (!mods.length && !/^F\d/.test(key)) {
-    return { error: state.mac ? "Ajoutez ⌘, ⌥, ⌃ ou ⇧." : "Ajoutez Ctrl, Alt ou Maj." };
+    return { error: state.mac ? "Add ⌘, ⌥, ⌃ or ⇧." : "Add Ctrl, Alt or Shift." };
   }
   return { accel: mods.concat(key).join("+") };
 }
@@ -188,7 +188,7 @@ function stopRecording() {
 function startRecording(which, btn) {
   stopRecording();
   btn.classList.add("recording");
-  btn.textContent = "Appuyez sur les touches…";
+  btn.textContent = "Press the keys…";
   const handler = async (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -200,7 +200,7 @@ function startRecording(which, btn) {
     try {
       state = await invoke("set_shortcut", { which, accel: r.accel });
       render();
-      toast("Raccourci enregistré : " + accelLabel(r.accel));
+      toast("Shortcut saved: " + accelLabel(r.accel));
     } catch (err) {
       toast(String(err));
     }
@@ -252,7 +252,7 @@ function render() {
   const pill = $("status");
   pill.hidden = !state.paired;
   pill.classList.toggle("on", state.online);
-  pill.querySelector("span").textContent = state.online ? "Connecté" : "Hors ligne";
+  pill.querySelector("span").textContent = state.online ? "Connected" : "Offline";
 
   if (!state.paired) {
     if (state.pair_code) pairMode = "host";
@@ -269,7 +269,7 @@ function render() {
 
   if (document.activeElement !== $("name")) $("name").value = s.name;
   const sounds = SOUNDS.slice();
-  if (s.custom_sound) sounds.splice(5, 0, ["custom", "Fichier : " + fileName(s.custom_sound)]);
+  if (s.custom_sound) sounds.splice(5, 0, ["custom", "File: " + fileName(s.custom_sound)]);
   setOptions($("sound"), sounds, s.sound);
   if (document.activeElement !== $("volume")) $("volume").value = Math.round(s.volume * 100);
   markChoice($("position"), "pos", s.position);
@@ -284,7 +284,7 @@ function render() {
     const cap = row.querySelector(".keycap");
     if (recording?.btn === cap) return;
     cap.textContent = accelLabel(accels[which]);
-    cap.title = state.shortcut_ok[okIdx[which]] ? "" : "Indisponible : déjà pris par une autre application";
+    cap.title = state.shortcut_ok[okIdx[which]] ? "" : "Unavailable: already taken by another app";
     cap.style.color = state.shortcut_ok[okIdx[which]] ? "" : "var(--danger)";
     row.querySelector(".x").hidden = !accels[which];
   });
@@ -339,14 +339,14 @@ async function startChat() {
 function showUpdate() {
   const v = state?.update;
   $("update-bar").hidden = !v;
-  if (v) $("update-text").textContent = "Toc Toc " + v + " est prêt à être installé.";
+  if (v) $("update-text").textContent = "Toc Toc " + v + " is ready to install.";
   $("update-info").textContent = v
-    ? "Version " + v + " prête : redémarrez pour l'installer"
-    : "Automatiques · version actuelle " + (state?.version || "");
+    ? "Version " + v + " ready: restart to install it"
+    : "Automatic · current version " + (state?.version || "");
 }
 $("btn-update").onclick = async () => {
   $("btn-update").disabled = true;
-  $("update-text").textContent = "Installation… Toc Toc va redémarrer.";
+  $("update-text").textContent = "Installing… Toc Toc will restart.";
   try {
     await invoke("install_update");
   } catch (err) {
@@ -356,10 +356,10 @@ $("btn-update").onclick = async () => {
 };
 $("btn-check").onclick = async () => {
   $("btn-check").disabled = true;
-  $("update-info").textContent = "Vérification…";
+  $("update-info").textContent = "Checking…";
   try {
     const v = await invoke("check_update");
-    if (!v) toast("Toc Toc est à jour.");
+    if (!v) toast("Toc Toc is up to date.");
   } catch (err) {
     toast(String(err));
   } finally {
@@ -458,16 +458,16 @@ $("autostart").onchange = (e) => update({ autostart: e.target.checked });
 
 function askClear() {
   $("clear-zone").innerHTML =
-    '<button class="chip danger" id="clear-yes">Tout effacer</button><button class="chip" id="clear-no">Annuler</button>';
+    '<button class="chip danger" id="clear-yes">Clear all</button><button class="chip" id="clear-no">Cancel</button>';
   $("clear-no").onclick = restoreClear;
   $("clear-yes").onclick = async () => {
     await invoke("clear_history");
     restoreClear();
-    toast("Historique effacé sur cet ordinateur.");
+    toast("History cleared on this computer.");
   };
 }
 function restoreClear() {
-  $("clear-zone").innerHTML = '<button id="btn-clear" class="chip">Effacer…</button>';
+  $("clear-zone").innerHTML = '<button id="btn-clear" class="chip">Clear…</button>';
   $("btn-clear").onclick = askClear;
 }
 $("btn-clear").onclick = askClear;

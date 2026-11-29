@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,7 +8,7 @@
 </head>
 <body>
 <header>
-  <button id="btn-sidebar" class="icon-btn" title="Afficher ou masquer les canaux" hidden></button>
+  <button id="btn-sidebar" class="icon-btn" title="Show or hide channels" hidden></button>
   <div class="brand">
     <span id="chan-ico" class="chan-ico" hidden></span>
     <svg class="glyph" viewBox="0 0 1024 1024" aria-hidden="true">
@@ -21,40 +21,40 @@
     <span class="title-wrap"><span id="title">Toc Toc</span><small id="subtitle" hidden></small></span>
   </div>
   <div id="status" class="pill" hidden><i></i><span></span></div>
-  <button id="btn-settings" class="icon-btn" title="Réglages" hidden></button>
+  <button id="btn-settings" class="icon-btn" title="Settings" hidden></button>
 </header>
 
 <div id="update-bar" class="update-bar" hidden>
-  <span id="update-text">Nouvelle version prête.</span>
-  <button id="btn-update" class="pill-btn">Redémarrer</button>
+  <span id="update-text">New version ready.</span>
+  <button id="btn-update" class="pill-btn">Restart</button>
 </div>
 
 <!-- ───────── Appairage ───────── -->
 <main id="view-pair" class="scroll" hidden>
   <section class="hero">
-    <h1>Associez vos deux ordinateurs</h1>
-    <p>Sur l'un, créez un code. Sur l'autre, tapez-le. C'est tout.</p>
+    <h1>Pair your two computers</h1>
+    <p>Create a code on one, type it on the other. That's it.</p>
   </section>
 
   <section id="pair-choice" class="stack">
-    <button id="btn-create" class="primary big">Créer un code</button>
-    <button id="btn-have" class="secondary big">J'ai déjà un code</button>
+    <button id="btn-create" class="primary big">Create a code</button>
+    <button id="btn-have" class="secondary big">I have a code</button>
   </section>
 
   <section id="pair-host" class="card center" hidden>
-    <div class="label">Votre code</div>
+    <div class="label">Your code</div>
     <div id="code" class="code">—</div>
-    <p class="wait"><span class="spinner"></span>En attente de l'autre ordinateur…</p>
-    <p class="hint">Tapez ce code dans Toc Toc sur l'autre ordinateur. Il est valable 10 minutes.</p>
-    <button id="btn-cancel-host" class="link">Annuler</button>
+    <p class="wait"><span class="spinner"></span>Waiting for the other computer…</p>
+    <p class="hint">Type this code into Toc Toc on the other computer. It's valid for 10 minutes.</p>
+    <button id="btn-cancel-host" class="link">Cancel</button>
   </section>
 
   <section id="pair-join" class="card center" hidden>
-    <div class="label">Code affiché sur l'autre ordinateur</div>
+    <div class="label">Code shown on the other computer</div>
     <input id="code-input" class="code-input" maxlength="9" placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" autocapitalize="characters">
-    <button id="btn-join" class="primary big">Associer</button>
-    <p id="join-wait" class="wait" hidden><span class="spinner"></span>Recherche de l'autre ordinateur…</p>
-    <button id="btn-cancel-join" class="link">Retour</button>
+    <button id="btn-join" class="primary big">Pair</button>
+    <p id="join-wait" class="wait" hidden><span class="spinner"></span>Looking for the other computer…</p>
+    <button id="btn-cancel-join" class="link">Back</button>
   </section>
 
   <p id="pair-error" class="error" hidden></p>
@@ -73,110 +73,110 @@
 <!-- ───────── Réglages ───────── -->
 <div id="sheet" class="sheet" hidden>
   <header>
-    <div class="brand"><span>Réglages</span></div>
-    <button id="btn-done" class="pill-btn">Terminé</button>
+    <div class="brand"><span>Settings</span></div>
+    <button id="btn-done" class="pill-btn">Done</button>
   </header>
   <div class="scroll">
-    <h2>Vous</h2>
+    <h2>You</h2>
     <section class="group">
       <div class="row">
-        <label for="name">Votre prénom<small>Affiché chez l'autre (facultatif)</small></label>
-        <input id="name" class="text-input" maxlength="30" placeholder="Prénom" autocomplete="off" spellcheck="false">
+        <label for="name">Your name<small>Shown on the other computer (optional)</small></label>
+        <input id="name" class="text-input" maxlength="30" placeholder="Name" autocomplete="off" spellcheck="false">
       </div>
     </section>
 
     <h2>Notification</h2>
     <section class="group">
       <div class="row">
-        <label for="sound">Son</label>
+        <label for="sound">Sound</label>
         <div class="inline">
           <select id="sound"></select>
-          <button id="btn-listen" class="chip" title="Écouter">▶︎</button>
+          <button id="btn-listen" class="chip" title="Play">▶︎</button>
         </div>
       </div>
       <div class="row">
-        <label>Son personnalisé</label>
-        <button id="btn-pick" class="chip">Choisir un fichier…</button>
+        <label>Custom sound</label>
+        <button id="btn-pick" class="chip">Choose a file…</button>
       </div>
       <div class="row">
         <label for="volume">Volume</label>
         <input id="volume" type="range" min="0" max="100" step="1">
       </div>
       <div class="row">
-        <label>Position à l'écran</label>
-        <div id="position" class="screen" role="radiogroup" aria-label="Position à l'écran">
-          <button data-pos="top-left" title="En haut à gauche"></button>
-          <button data-pos="top-center" title="En haut au centre"></button>
-          <button data-pos="top-right" title="En haut à droite"></button>
-          <button data-pos="center" title="Au centre"></button>
-          <button data-pos="bottom-left" title="En bas à gauche"></button>
-          <button data-pos="bottom-center" title="En bas au centre"></button>
-          <button data-pos="bottom-right" title="En bas à droite"></button>
+        <label>Position on screen</label>
+        <div id="position" class="screen" role="radiogroup" aria-label="Position on screen">
+          <button data-pos="top-left" title="Top left"></button>
+          <button data-pos="top-center" title="Top centre"></button>
+          <button data-pos="top-right" title="Top right"></button>
+          <button data-pos="center" title="Centre"></button>
+          <button data-pos="bottom-left" title="Bottom left"></button>
+          <button data-pos="bottom-center" title="Bottom centre"></button>
+          <button data-pos="bottom-right" title="Bottom right"></button>
         </div>
       </div>
       <div class="row">
-        <label>Taille</label>
+        <label>Size</label>
         <div id="size" class="segmented">
-          <button data-v="small">Petite</button><button data-v="medium">Moyenne</button><button data-v="large">Grande</button>
+          <button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button>
         </div>
       </div>
       <div class="row">
-        <label>Durée d'affichage</label>
+        <label>Display time</label>
         <div id="duration" class="segmented">
           <button data-v="2">2 s</button><button data-v="4">4 s</button><button data-v="8">8 s</button><button data-v="15">15 s</button>
         </div>
       </div>
       <div class="row">
-        <label>Voir le résultat</label>
-        <button id="btn-preview" class="chip">Aperçu</button>
+        <label>See how it looks</label>
+        <button id="btn-preview" class="chip">Preview</button>
       </div>
     </section>
 
-    <h2>Raccourcis clavier</h2>
+    <h2>Keyboard shortcuts</h2>
     <section class="group" id="shortcuts">
       <div class="row" data-sc="quick">
-        <label>Message rapide<small>Ouvre une petite fenêtre pour écrire</small></label>
-        <div class="keys"><button class="keycap"></button><button class="x" title="Désactiver"></button></div>
+        <label>Quick message<small>Opens a small window to write</small></label>
+        <div class="keys"><button class="keycap"></button><button class="x" title="Turn off"></button></div>
       </div>
       <div class="row" data-sc="ping">
-        <label>Ping<small>Envoie un toc toc tout de suite</small></label>
-        <div class="keys"><button class="keycap"></button><button class="x" title="Désactiver"></button></div>
+        <label>Ping<small>Sends a knock right away</small></label>
+        <div class="keys"><button class="keycap"></button><button class="x" title="Turn off"></button></div>
       </div>
       <div class="row" data-sc="main">
-        <label>Conversation<small>Ouvre cette fenêtre</small></label>
-        <div class="keys"><button class="keycap"></button><button class="x" title="Désactiver"></button></div>
+        <label>Conversation<small>Opens this window</small></label>
+        <div class="keys"><button class="keycap"></button><button class="x" title="Turn off"></button></div>
       </div>
     </section>
-    <p class="hint" style="margin: 6px 14px 0">Cliquez sur un raccourci, puis appuyez sur les touches voulues (Échap pour annuler).</p>
+    <p class="hint" style="margin: 6px 14px 0">Click a shortcut, then press the keys you want (Esc to cancel).</p>
 
-    <h2>Général</h2>
+    <h2>General</h2>
     <section class="group">
       <div class="row">
-        <label for="dnd">Ne pas déranger<small>Les messages arrivent sans s'afficher ni sonner</small></label>
+        <label for="dnd">Do not disturb<small>Messages arrive without popping up or making a sound</small></label>
         <input id="dnd" type="checkbox" class="switch">
       </div>
       <div class="row">
-        <label for="autostart">Lancer au démarrage<small>Toc Toc s'ouvre tout seul avec l'ordinateur</small></label>
+        <label for="autostart">Open at login<small>Toc Toc starts with your computer</small></label>
         <input id="autostart" type="checkbox" class="switch">
       </div>
       <div class="row">
-        <label>Mises à jour<small id="update-info">Automatiques</small></label>
-        <button id="btn-check" class="chip">Vérifier</button>
+        <label>Updates<small id="update-info">Automatic</small></label>
+        <button id="btn-check" class="chip">Check now</button>
       </div>
       <div class="row">
-        <label>Historique<small>Gardé uniquement sur cet ordinateur</small></label>
+        <label>History<small>Kept on this computer only</small></label>
         <div class="confirm" id="clear-zone">
-          <button id="btn-clear" class="chip">Effacer…</button>
+          <button id="btn-clear" class="chip">Clear…</button>
         </div>
       </div>
     </section>
 
     <section class="footer">
-      <button id="btn-unpair" class="link danger">Dissocier cet ordinateur</button>
+      <button id="btn-unpair" class="link danger">Unpair this computer</button>
       <div id="unpair-confirm" class="confirm" hidden>
-        <span>Les deux ordinateurs ne seront plus reliés.</span>
-        <button id="btn-unpair-yes" class="chip danger">Dissocier</button>
-        <button id="btn-unpair-no" class="chip">Annuler</button>
+        <span>The two computers will no longer be linked.</span>
+        <button id="btn-unpair-yes" class="chip danger">Unpair</button>
+        <button id="btn-unpair-no" class="chip">Cancel</button>
       </div>
       <p id="version" class="hint"></p>
     </section>

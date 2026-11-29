@@ -63,16 +63,16 @@ window.Toc = (() => {
     toastTimer = setTimeout(() => (t.hidden = true), 3200);
   }
 
-  const time = (ts) => new Date(ts).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const time = (ts) => new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   function dayLabel(ts) {
     const d = new Date(ts);
     const today = new Date();
     const yesterday = new Date(Date.now() - 864e5);
-    if (d.toDateString() === today.toDateString()) return "Aujourd'hui";
-    if (d.toDateString() === yesterday.toDateString()) return "Hier";
+    if (d.toDateString() === today.toDateString()) return "Today";
+    if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
     const opts = { weekday: "long", day: "numeric", month: "long" };
     if (d.getFullYear() !== today.getFullYear()) opts.year = "numeric";
-    return d.toLocaleDateString("fr-FR", opts);
+    return d.toLocaleDateString("en-GB", opts);
   }
 
   function blobToB64(blob) {
@@ -87,7 +87,7 @@ window.Toc = (() => {
     return new Promise((ok, ko) => {
       const img = new Image();
       img.onload = () => ok(img);
-      img.onerror = () => ko(new Error("Image illisible."));
+      img.onerror = () => ko(new Error("Unreadable picture."));
       img.src = src;
     });
   }
@@ -95,7 +95,7 @@ window.Toc = (() => {
 
   /** Prépare une image avant l'envoi : réduite à 1600 px, compressée. */
   async function prepareImage(blob) {
-    if (!blob.type.startsWith("image/")) throw new Error("Ce fichier n'est pas une image.");
+    if (!blob.type.startsWith("image/")) throw new Error("This file isn't a picture.");
     if (blob.type === "image/gif" && blob.size <= 6e6) return { blob, mime: "image/gif" };
     const url = URL.createObjectURL(blob);
     try {
@@ -110,7 +110,7 @@ window.Toc = (() => {
       g.fillRect(0, 0, c.width, c.height);
       g.drawImage(img, 0, 0, c.width, c.height);
       const out = await canvasBlob(c, "image/jpeg", 0.85);
-      if (out.size > 7.5e6) throw new Error("Image trop lourde.");
+      if (out.size > 7.5e6) throw new Error("Picture too large.");
       return { blob: out, mime: "image/jpeg" };
     } finally {
       URL.revokeObjectURL(url);
@@ -183,7 +183,7 @@ window.Toc = (() => {
     render() {
       this.el.innerHTML = "";
       if (!this.msgs.length) {
-        this.el.innerHTML = '<div class="empty">Aucun message pour l\'instant.<br>Dites bonjour !</div>';
+        this.el.innerHTML = '<div class="empty">No messages yet.<br>Say hello!</div>';
         return;
       }
       let prev = null;
@@ -245,17 +245,17 @@ window.Toc = (() => {
       d.className = "meta";
       let s = time(m.ts);
       if (m.out) {
-        if (m.status === "sending") s += " · envoi…";
+        if (m.status === "sending") s += " · sending…";
         else if (m.status === "sent") s += " · ✓";
-        else if (m.status === "delivered") s += " · ✓✓ reçu";
+        else if (m.status === "delivered") s += " · ✓✓ received";
       }
       d.textContent = s;
       if (m.out && m.status === "failed") {
         d.classList.add("failed");
-        d.textContent = time(m.ts) + " · non envoyé · ";
+        d.textContent = time(m.ts) + " · not sent · ";
         const b = document.createElement("button");
         b.className = "retry";
-        b.textContent = "Réessayer";
+        b.textContent = "Retry";
         b.onclick = () => invoke("retry", { id: m.id });
         d.append(b);
       }
@@ -266,9 +266,9 @@ window.Toc = (() => {
     copyBtn(m) {
       const b = document.createElement("button");
       b.className = "copy";
-      const label = m.text || m.todo ? "Copier" : "Copier l'image";
+      const label = m.text || m.todo ? "Copy" : "Copy picture";
       b.innerHTML = icon("copy") + "<span>" + label + "</span>";
-      b.title = m.text ? "Copier le texte" : "Copier l'image";
+      b.title = m.text ? "Copy text" : "Copy picture";
       b.onclick = async () => {
         // le texte tel qu'il s'affiche (sans les ** et autres signes de mise en forme)
         const cur = this.msgs.find((x) => x.id === m.id) || m;
@@ -276,7 +276,7 @@ window.Toc = (() => {
         try {
           await invoke("copy_message", { id: m.id, text: shown || null });
           b.classList.add("done");
-          b.innerHTML = icon("check") + "<span>Copié</span>";
+          b.innerHTML = icon("check") + "<span>Copied</span>";
           setTimeout(() => {
             b.classList.remove("done");
             b.innerHTML = icon("copy") + "<span>" + label + "</span>";
@@ -298,13 +298,13 @@ window.Toc = (() => {
         bubble.append(Toc.todoCard(m));
       } else if (m.kind === "ping") {
         bubble.classList.add("ping");
-        bubble.innerHTML = icon("ping") + "<span>Toc toc</span>";
+        bubble.innerHTML = icon("ping") + "<span>Knock knock</span>";
       } else {
         if (m.image) {
           const img = document.createElement("img");
           img.className = "photo";
           img.loading = "lazy";
-          img.alt = m.drawing ? "Dessin" : "Image";
+          img.alt = m.drawing ? "Drawing" : "Picture";
           img.src = mediaUrl(m.image);
           img.onclick = () => this.onImage && this.onImage(m);
           img.onload = () => this.nearBottom() && this.toBottom();
@@ -332,23 +332,23 @@ window.Toc = (() => {
       root.classList.add("composer");
       root.innerHTML = `
         ${toolbar ? `<div class="fmt">
-          <button data-act="bold" title="Gras (Ctrl+B)">${icon("bold")}</button>
-          <button data-act="italic" title="Italique (Ctrl+I)">${icon("italic")}</button>
+          <button data-act="bold" title="Bold (Ctrl+B)">${icon("bold")}</button>
+          <button data-act="italic" title="Italic (Ctrl+I)">${icon("italic")}</button>
           <button data-act="code" title="Code">${icon("code")}</button>
-          <button data-act="list" title="Liste">${icon("list")}</button>
-          <button data-act="link" title="Lien (Ctrl+K)">${icon("link")}</button>
+          <button data-act="list" title="Bulleted list">${icon("list")}</button>
+          <button data-act="link" title="Link (Ctrl+K)">${icon("link")}</button>
         </div>` : ""}
         <div class="attach" hidden><img alt=""><span></span><button data-act="unattach" title="Retirer">${icon("close")}</button></div>
         <div class="field">
           <textarea rows="1" placeholder="Message" maxlength="4000"></textarea>
         </div>
         <div class="actions">
-          <button data-act="ping" class="tool" title="Envoyer un ping">${icon("ping")}</button>
-          <button data-act="image" class="tool" title="Joindre une image">${icon("image")}</button>
-          <button data-act="draw" class="tool" title="Dessiner">${icon("draw")}</button>
-          <button data-act="todo" class="tool" title="Créer une liste à cocher">${icon("checklist")}</button>
+          <button data-act="ping" class="tool" title="Send a ping">${icon("ping")}</button>
+          <button data-act="image" class="tool" title="Attach a picture">${icon("image")}</button>
+          <button data-act="draw" class="tool" title="Draw">${icon("draw")}</button>
+          <button data-act="todo" class="tool" title="Create a checklist">${icon("checklist")}</button>
           <span class="grow"></span>
-          <button data-act="send" class="send" title="Envoyer (Entrée)">${icon("send")}</button>
+          <button data-act="send" class="send" title="Send (Enter)">${icon("send")}</button>
         </div>
         <input type="file" accept="image/*" hidden>`;
       this.ta = root.querySelector("textarea");
@@ -432,8 +432,8 @@ window.Toc = (() => {
         ta.focus();
       } else if (a === "link") {
         const sel = this.ta.value.slice(this.ta.selectionStart, this.ta.selectionEnd);
-        if (/^https?:\/\//.test(sel)) this.wrap("[", `](${sel})`, "lien");
-        else this.wrap("[", "](https://)", "texte du lien");
+        if (/^https?:\/\//.test(sel)) this.wrap("[", `](${sel})`, "link");
+        else this.wrap("[", "](https://)", "link text");
       }
     }
     /** Joint une image (fichier, presse-papiers, dessin) ; `null` retire. */
@@ -449,7 +449,7 @@ window.Toc = (() => {
         p.url = URL.createObjectURL(p.blob);
         this.pending = p;
         box.querySelector("img").src = p.url;
-        box.querySelector("span").textContent = drawing ? "Dessin" : `Image · ${Math.max(1, Math.round(p.blob.size / 1024))} Ko`;
+        box.querySelector("span").textContent = drawing ? "Drawing" : `Picture · ${Math.max(1, Math.round(p.blob.size / 1024))} KB`;
         box.hidden = false;
         this.ta.focus();
       } catch (err) {
@@ -503,18 +503,18 @@ window.Toc = (() => {
       ov.innerHTML = `
         <div class="draw-panel">
           <div class="draw-top">
-            <button class="link" data-act="cancel">Annuler</button>
-            <strong>${bg ? "Annoter l'image" : "Dessin"}</strong>
-            <button class="pill-btn" data-act="send">Envoyer</button>
+            <button class="link" data-act="cancel">Cancel</button>
+            <strong>${bg ? "Draw on picture" : "Drawing"}</strong>
+            <button class="pill-btn" data-act="send">Send</button>
           </div>
           <div class="draw-stage"><canvas></canvas></div>
           <div class="draw-tools">
-            <div class="swatches">${COLORS.map((c, i) => `<button data-color="${c}" style="--c:${c}" class="${i ? "" : "on"}" title="Couleur"></button>`).join("")}</div>
-            <div class="sizes">${SIZES.map((s, i) => `<button data-size="${s}" class="${i === 1 ? "on" : ""}" title="Épaisseur"><i style="--s:${4 + i * 5}px"></i></button>`).join("")}</div>
+            <div class="swatches">${COLORS.map((c, i) => `<button data-color="${c}" style="--c:${c}" class="${i ? "" : "on"}" title="Colour"></button>`).join("")}</div>
+            <div class="sizes">${SIZES.map((s, i) => `<button data-size="${s}" class="${i === 1 ? "on" : ""}" title="Thickness"><i style="--s:${4 + i * 5}px"></i></button>`).join("")}</div>
             <div class="draw-btns">
-              <button data-act="eraser" title="Gomme">${icon("eraser")}</button>
-              <button data-act="undo" title="Annuler le dernier trait (Ctrl+Z)">${icon("undo")}</button>
-              <button data-act="clear" title="Tout effacer">${icon("trash")}</button>
+              <button data-act="eraser" title="Eraser">${icon("eraser")}</button>
+              <button data-act="undo" title="Undo last stroke (Ctrl+Z)">${icon("undo")}</button>
+              <button data-act="clear" title="Clear all">${icon("trash")}</button>
             </div>
           </div>
         </div>`;
@@ -666,8 +666,8 @@ window.Toc = (() => {
     const ov = document.createElement("div");
     ov.className = "lightbox";
     ov.innerHTML = `<img alt=""><div class="lb-bar">
-      ${onAnnotate ? `<button class="pill-btn" data-act="annotate">${icon("draw")} Dessiner dessus</button>` : ""}
-      <button class="pill-btn ghost" data-act="close">Fermer</button></div>`;
+      ${onAnnotate ? `<button class="pill-btn" data-act="annotate">${icon("draw")} Draw on it</button>` : ""}
+      <button class="pill-btn ghost" data-act="close">Close</button></div>`;
     ov.querySelector("img").src = mediaUrl(m.image);
     const close = () => {
       ov.remove();

@@ -120,11 +120,11 @@ fn emit_state(app: &AppHandle) {
     let st = app.state::<AppState>();
     let paired = st.cfg.lock().unwrap().pairing.is_some();
     let tip = if !paired {
-        "Toc Toc — pas encore associé"
+        "Toc Toc — not paired yet"
     } else if st.online.load(Ordering::SeqCst) {
-        "Toc Toc — connecté"
+        "Toc Toc — connected"
     } else {
-        "Toc Toc — hors ligne"
+        "Toc Toc — offline"
     };
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(tip));
@@ -196,7 +196,7 @@ fn play_sound(app: &AppHandle) {
 fn peer_label(app: &AppHandle) -> String {
     let name = app.state::<AppState>().cfg.lock().unwrap().peer_name.clone();
     if name.is_empty() {
-        "Nouveau message".into()
+        "New message".into()
     } else {
         name
     }
@@ -388,14 +388,14 @@ fn handle_plain(app: &AppHandle, key: &[u8; 32], plain: &[u8]) {
                     let ms = (duration * 1000.0) as u64;
                     if msg.t == "ping" {
                         let title = app.state::<AppState>().cfg.lock().unwrap().peer_name.clone();
-                        let title = if title.is_empty() { "Toc toc !".to_string() } else { format!("{title} : toc toc !") };
+                        let title = if title.is_empty() { "Knock knock!".to_string() } else { format!("{title}: knock knock!") };
                         let title = with_channel(app, title, &channel);
                         notif::show_with(app, "ping", &title, &preview_text(text.as_deref().unwrap_or("")), ms, None);
                     } else {
                         let body = match (&text, &image, msg.drawing) {
                             (Some(t), _, _) => preview_text(t),
-                            (None, Some(_), true) => "✏️ Dessin".into(),
-                            _ => "📷 Image".into(),
+                            (None, Some(_), true) => "✏️ Drawing".into(),
+                            _ => "📷 Picture".into(),
                         };
                         notif::show_with(app, "msg", &with_channel(app, peer_label(app), &channel), &body, ms, image.clone());
                     }
@@ -504,9 +504,9 @@ fn handle_plain(app: &AppHandle, key: &[u8; 32], plain: &[u8]) {
             if was_ping {
                 *st.last_ping.lock().unwrap() = None;
                 if msg.dnd == Some(true) {
-                    notif::show(app, "ack", "Reçu (ne pas déranger)", "", 2200);
+                    notif::show(app, "ack", "Received (do not disturb)", "", 2200);
                 } else {
-                    notif::show(app, "ack", "Reçu", "", 1500);
+                    notif::show(app, "ack", "Received", "", 1500);
                 }
             }
         }
@@ -542,8 +542,8 @@ async fn transmit(app: &AppHandle, wire: &Wire) -> Result<(), String> {
         let c = st.cfg.lock().unwrap();
         (c.pairing.clone(), c.relay.clone())
     };
-    let p = pairing.ok_or("Cet ordinateur n'est pas encore associé.")?;
-    let key = crypto::key_from_b64(&p.key).ok_or("Clé illisible.")?;
+    let p = pairing.ok_or("This computer isn't paired yet.")?;
+    let key = crypto::key_from_b64(&p.key).ok_or("Unreadable key.")?;
     st.first_time(&wire.id);
     let raw = crypto::encrypt_raw(&key, &serde_json::to_vec(wire).unwrap());
     if raw.len() <= INLINE_LIMIT {
@@ -611,9 +611,9 @@ async fn deliver(app: AppHandle, id: String) {
         // le ping part souvent sans fenêtre ouverte : une petite pastille confirme
         if res.is_ok() {
             *st.last_ping.lock().unwrap() = Some(id);
-            notif::show(&app, "sent", "Ping envoyé", "", 2000);
+            notif::show(&app, "sent", "Ping sent", "", 2000);
         } else {
-            notif::show(&app, "error", "Ping non envoyé", "Vérifiez la connexion Internet", 3500);
+            notif::show(&app, "error", "Ping not sent", "Check your Internet connection", 3500);
         }
     }
 }
@@ -676,7 +676,7 @@ fn start_pairing(app: &AppHandle, code: String, host: bool) {
                 st.log("appairage: réussi");
                 start_listening(&app2);
                 let _ = app2.emit("pair-result", json!({ "ok": true }));
-                notif::show(&app2, "info", "Ordinateurs associés", "Envoyez votre premier message !", 4000);
+                notif::show(&app2, "info", "Computers paired", "Send your first message!", 4000);
             }
             Err(e) => {
                 st.log(&format!("appairage: échec ({e})"));
@@ -807,10 +807,10 @@ fn shortcut_field(s: &mut Settings, idx: usize) -> &mut String {
 
 #[tauri::command]
 fn set_shortcut(app: AppHandle, which: String, accel: String) -> Result<serde_json::Value, String> {
-    let idx = SHORTCUT_NAMES.iter().position(|n| *n == which).ok_or("Raccourci inconnu.")?;
+    let idx = SHORTCUT_NAMES.iter().position(|n| *n == which).ok_or("Unknown shortcut.")?;
     let accel = accel.trim().to_string();
     if !accel.is_empty() && accel.parse::<Shortcut>().is_err() {
-        return Err("Raccourci non reconnu.".into());
+        return Err("Shortcut not recognised.".into());
     }
     let st = app.state::<AppState>();
     let old = {
@@ -821,7 +821,7 @@ fn set_shortcut(app: AppHandle, which: String, accel: String) -> Result<serde_js
     if !accel.is_empty() && !ok[idx] {
         *shortcut_field(&mut st.cfg.lock().unwrap().settings, idx) = old;
         apply_shortcuts(&app);
-        return Err("Ce raccourci est déjà pris (par une autre application ou un autre raccourci).".into());
+        return Err("This shortcut is already taken (by another app or another shortcut).".into());
     }
     st.save();
     st.log(&format!("réglages: raccourci {which} = « {accel} »"));
@@ -838,7 +838,7 @@ fn pair_create(app: AppHandle) -> String {
 
 #[tauri::command]
 fn pair_join(app: AppHandle, code: String) -> Result<(), String> {
-    let code = crypto::normalize_code(&code).ok_or("Le code fait 8 caractères (lettres et chiffres).")?;
+    let code = crypto::normalize_code(&code).ok_or("The code is 8 characters long (letters and digits).")?;
     start_pairing(&app, code, false);
     Ok(())
 }
@@ -884,18 +884,18 @@ fn send_message(
 ) -> Result<Msg, String> {
     let st = app.state::<AppState>();
     if st.cfg.lock().unwrap().pairing.is_none() {
-        return Err("Cet ordinateur n'est pas encore associé.".into());
+        return Err("This computer isn't paired yet.".into());
     }
     let text = text.trim().to_string();
     if text.chars().count() > 4000 {
-        return Err("Message trop long (4000 caractères au plus).".into());
+        return Err("Message too long (4000 characters max).".into());
     }
     let mut image_name = None;
     if let Some(b64) = image {
-        let ext = mime.as_deref().and_then(history::ext_for_mime).ok_or("Format d'image non pris en charge.")?;
-        let bytes = crypto::unb64(&b64).ok_or("Image illisible.")?;
+        let ext = mime.as_deref().and_then(history::ext_for_mime).ok_or("Unsupported picture format.")?;
+        let bytes = crypto::unb64(&b64).ok_or("Unreadable picture.")?;
         if bytes.len() > MAX_IMAGE {
-            return Err("Image trop lourde (8 Mo au plus).".into());
+            return Err("Picture too large (8 MB max).".into());
         }
         let name = format!("{}.{ext}", crypto::random_hex(8));
         let dir = history::media_dir(&st.dir);
@@ -904,7 +904,7 @@ fn send_message(
         image_name = Some(name);
     }
     if text.is_empty() && image_name.is_none() {
-        return Err("Message vide.".into());
+        return Err("Empty message.".into());
     }
     let m = add_outgoing(&app, "msg", (!text.is_empty()).then_some(text), image_name, drawing);
     tauri::async_runtime::spawn(deliver(app.clone(), m.id.clone()));
@@ -916,7 +916,7 @@ fn send_message(
 fn send_todo(app: AppHandle, mut todo: todo::TodoList) -> Result<Msg, String> {
     let st = app.state::<AppState>();
     if st.cfg.lock().unwrap().pairing.is_none() {
-        return Err("Cet ordinateur n'est pas encore associé.".into());
+        return Err("This computer isn't paired yet.".into());
     }
     let now = history::now_ms();
     for it in todo.items.iter_mut() {
@@ -926,7 +926,7 @@ fn send_todo(app: AppHandle, mut todo: todo::TodoList) -> Result<Msg, String> {
     }
     todo.sanitize();
     if todo.items.is_empty() {
-        return Err("La liste est vide.".into());
+        return Err("The list is empty.".into());
     }
     let m = Msg {
         id: crypto::random_hex(8),
@@ -1149,12 +1149,12 @@ fn mark_active_read(app: AppHandle) {
 #[tauri::command]
 fn read_media(app: AppHandle, name: String) -> Result<String, String> {
     if !history::valid_media_name(&name) {
-        return Err("Image inconnue.".into());
+        return Err("Unknown picture.".into());
     }
     let st = app.state::<AppState>();
     std::fs::read(history::media_dir(&st.dir).join(&name))
         .map(|b| crypto::b64(&b))
-        .map_err(|_| "Image introuvable.".to_string())
+        .map_err(|_| "Picture not found.".to_string())
 }
 
 #[tauri::command]
@@ -1169,7 +1169,7 @@ fn clear_history(app: AppHandle) {
 fn preview(app: AppHandle, sound_only: bool, silent: bool) {
     if !sound_only {
         let duration = app.state::<AppState>().cfg.lock().unwrap().settings.duration;
-        notif::show(&app, "ping", "Toc toc !", "Voici à quoi ressemble un ping", (duration * 1000.0) as u64);
+        notif::show(&app, "ping", "Knock knock!", "This is what a ping looks like", (duration * 1000.0) as u64);
     }
     if !silent {
         play_sound(&app);
@@ -1216,7 +1216,7 @@ fn open_main(app: AppHandle, intent: Option<String>) {
 #[tauri::command]
 fn open_link(url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
-        return Err("Lien non pris en charge.".into());
+        return Err("Unsupported link.".into());
     }
     #[cfg(windows)]
     let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
@@ -1263,14 +1263,14 @@ fn notif_click(app: AppHandle, seq: u64, kind: String) {
 #[tauri::command]
 fn copy_message(app: AppHandle, id: String, text: Option<String>) -> Result<&'static str, String> {
     let st = app.state::<AppState>();
-    let m = st.history.lock().unwrap().get(&id).ok_or("Message introuvable.")?;
+    let m = st.history.lock().unwrap().get(&id).ok_or("Message not found.")?;
     if let Some(t) = text.filter(|t| !t.trim().is_empty()).or(m.text.clone()) {
         app.clipboard().write_text(t).map_err(|e| e.to_string())?;
         return Ok("text");
     }
-    let name = m.image.ok_or("Rien à copier.")?;
-    let bytes = std::fs::read(history::media_dir(&st.dir).join(&name)).map_err(|_| "Image introuvable.".to_string())?;
-    let rgba = image::load_from_memory(&bytes).map_err(|_| "Image illisible.".to_string())?.to_rgba8();
+    let name = m.image.ok_or("Nothing to copy.")?;
+    let bytes = std::fs::read(history::media_dir(&st.dir).join(&name)).map_err(|_| "Picture not found.".to_string())?;
+    let rgba = image::load_from_memory(&bytes).map_err(|_| "Unreadable picture.".to_string())?.to_rgba8();
     let (w, h) = rgba.dimensions();
     let img = tauri::image::Image::new_owned(rgba.into_raw(), w, h);
     app.clipboard().write_image(&img).map_err(|e| e.to_string())?;
@@ -1299,7 +1299,7 @@ async fn look_for_update(app: &AppHandle) -> Result<Option<String>, String> {
         *st.pending_update.lock().unwrap() = Some((update, bytes));
         st.log(&format!("mise à jour: version {version} prête"));
         let _ = app.emit("update-ready", &version);
-        notif::show(app, "info", "Mise à jour prête", &format!("Toc Toc {version} : redémarrez depuis la fenêtre"), 6000);
+        notif::show(app, "info", "Update ready", &format!("Toc Toc {version}: restart from the window"), 6000);
         emit_state(app);
         Ok(Some(version))
     }
@@ -1325,7 +1325,7 @@ fn start_update_loop(app: &AppHandle) {
 
 #[tauri::command]
 async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
-    look_for_update(&app).await.map_err(|_| "Impossible de vérifier les mises à jour (connexion ?).".to_string())
+    look_for_update(&app).await.map_err(|_| "Couldn't check for updates (connection?).".to_string())
 }
 
 /// Installe la mise à jour téléchargée puis relance Toc Toc.
@@ -1333,7 +1333,7 @@ async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
 fn install_update(app: AppHandle) -> Result<(), String> {
     let st = app.state::<AppState>();
     let Some((update, bytes)) = st.pending_update.lock().unwrap().take() else {
-        return Err("Aucune mise à jour prête.".into());
+        return Err("No update ready.".into());
     };
     st.log(&format!("mise à jour: installation de {}", update.version));
     update.install(bytes).map_err(|e| e.to_string())?;
@@ -1345,12 +1345,12 @@ fn install_update(app: AppHandle) -> Result<(), String> {
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let st = app.state::<AppState>();
     let dnd = st.cfg.lock().unwrap().settings.dnd;
-    let ping_item = MenuItemBuilder::with_id("ping", "Envoyer un ping").build(app)?;
-    let quick_item = MenuItemBuilder::with_id("quick", "Écrire un message…").build(app)?;
-    let conv_item = MenuItemBuilder::with_id("conv", "Ouvrir la conversation").build(app)?;
-    let dnd_item = CheckMenuItemBuilder::with_id("dnd", "Ne pas déranger").checked(dnd).build(app)?;
-    let settings_item = MenuItemBuilder::with_id("settings", "Réglages…").build(app)?;
-    let quit_item = MenuItemBuilder::with_id("quit", "Quitter Toc Toc").build(app)?;
+    let ping_item = MenuItemBuilder::with_id("ping", "Send a ping").build(app)?;
+    let quick_item = MenuItemBuilder::with_id("quick", "Write a message…").build(app)?;
+    let conv_item = MenuItemBuilder::with_id("conv", "Open conversation").build(app)?;
+    let dnd_item = CheckMenuItemBuilder::with_id("dnd", "Do not disturb").checked(dnd).build(app)?;
+    let settings_item = MenuItemBuilder::with_id("settings", "Settings…").build(app)?;
+    let quit_item = MenuItemBuilder::with_id("quit", "Quit Toc Toc").build(app)?;
     let menu = MenuBuilder::new(app)
         .item(&ping_item)
         .item(&quick_item)
@@ -1546,6 +1546,8 @@ pub fn run() {
                 .title("Toc Toc")
                 .inner_size(860.0, 760.0)
                 .min_inner_size(380.0, 500.0)
+                // sinon Windows intercepte le glisser-déposer (rangement des canaux, images)
+                .disable_drag_drop_handler()
                 .visible(false)
                 .center();
             if let Some(d) = &webview_dir {
@@ -1562,8 +1564,9 @@ pub fn run() {
             });
 
             let mut quick = WebviewWindowBuilder::new(&handle, "quick", WebviewUrl::App("quick.html".into()))
-                .title("Toc Toc – message rapide")
+                .title("Toc Toc – quick message")
                 .inner_size(440.0, 540.0)
+                .disable_drag_drop_handler()
                 .decorations(false)
                 .transparent(true)
                 .shadow(false)

@@ -28,16 +28,16 @@
       ov.innerHTML = `
         <div class="draw-panel todo-editor">
           <div class="draw-top">
-            <button class="link" data-act="cancel">Annuler</button>
-            <strong>Nouvelle liste</strong>
-            <button class="pill-btn" data-act="send">Envoyer</button>
+            <button class="link" data-act="cancel">Cancel</button>
+            <strong>New checklist</strong>
+            <button class="pill-btn" data-act="send">Send</button>
           </div>
           <div class="te-body">
-            <input class="te-title" maxlength="120" placeholder="Titre (facultatif)" spellcheck="true">
+            <input class="te-title" maxlength="120" placeholder="Title (optional)" spellcheck="true">
             <div class="te-rows"></div>
-            <button class="link te-add" data-act="add">+ Ajouter une ligne</button>
-            <p class="hint te-hint">Entrée : nouvelle ligne · Tab : en dessous (sous-élément) · Maj + Tab : remonter ·
-            clic sur la case : case à cocher ↔ simple point</p>
+            <button class="link te-add" data-act="add">+ Add a line</button>
+            <p class="hint te-hint">Enter: new line · Tab: indent (sub-item) · Shift + Tab: outdent ·
+            click the box: checkbox ↔ bullet point</p>
           </div>
         </div>`;
       document.body.append(ov);
@@ -50,9 +50,9 @@
           const row = document.createElement("div");
           row.className = "te-row";
           row.style.paddingLeft = r.level * 22 + "px";
-          row.innerHTML = `<button class="te-kind ${r.task ? "task" : "point"}" title="Case à cocher ou simple point"></button>
-            <input value="${esc(r.text)}" maxlength="500" placeholder="${r.level ? "Sous-élément" : "Élément"}" spellcheck="true">
-            <button class="te-del" title="Supprimer la ligne">${icon("close")}</button>`;
+          row.innerHTML = `<button class="te-kind ${r.task ? "task" : "point"}" title="Checkbox or bullet point"></button>
+            <input value="${esc(r.text)}" maxlength="500" placeholder="${r.level ? "Sub-item" : "Item"}" spellcheck="true">
+            <button class="te-del" title="Delete line">${icon("close")}</button>`;
           const inp = row.querySelector("input");
           inp.oninput = () => (r.text = inp.value);
           inp.onkeydown = (e) => key(e, i, inp);
@@ -120,7 +120,7 @@
           stack.length = level;
           stack[level] = id;
         }
-        if (!items.length) return toast("Écrivez au moins un élément.");
+        if (!items.length) return toast("Write at least one item.");
         ov.remove();
         const title = ov.querySelector(".te-title").value.trim();
         done({ title: title || null, items });
@@ -175,11 +175,11 @@
     el.className = "todo";
     const [done, all] = list.items.filter((i) => !i.deleted && i.task).reduce(([d, a], i) => [d + (i.done ? 1 : 0), a + 1], [0, 0]);
     el.innerHTML = `<div class="td-head"><span class="td-ico">${icon("checklist")}</span>
-      <span class="td-title">${esc(list.title || "Liste")}</span>
+      <span class="td-title">${esc(list.title || "Checklist")}</span>
       ${all ? `<span class="td-count ${done === all ? "full" : ""}">${done}/${all}</span>` : ""}</div>
       ${all ? `<div class="td-bar"><i style="width:${(100 * done) / all}%"></i></div>` : ""}
       <ul class="td-items"></ul>
-      <div class="td-new"><input placeholder="Ajouter un élément…" maxlength="500"></div>`;
+      <div class="td-new"><input placeholder="Add an item…" maxlength="500"></div>`;
     const ul = el.querySelector(".td-items");
     for (const { item, depth } of tree(list)) {
       const li = document.createElement("li");
@@ -187,12 +187,12 @@
       li.style.paddingLeft = depth * 20 + "px";
       li.dataset.item = item.id;
       li.__text = item.text;
-      li.innerHTML = `${item.task ? `<button class="td-check" title="${item.done ? "Décocher" : "Cocher"}" role="checkbox" aria-checked="${item.done}">${item.done ? icon("check") : ""}</button>` : '<span class="td-dot">•</span>'}
-        <span class="td-text" title="Double-clic pour modifier">${inline(item.text)}</span>
+      li.innerHTML = `${item.task ? `<button class="td-check" title="${item.done ? "Uncheck" : "Check"}" role="checkbox" aria-checked="${item.done}">${item.done ? icon("check") : ""}</button>` : '<span class="td-dot">•</span>'}
+        <span class="td-text" title="Double-click to edit">${inline(item.text)}</span>
         <span class="td-tools">
-          <button data-act="sub" title="Ajouter dessous">+</button>
-          <button data-act="kind" title="${item.task ? "Transformer en simple point" : "Transformer en case à cocher"}">${item.task ? "•" : "☐"}</button>
-          <button data-act="del" title="Supprimer">${icon("close")}</button>
+          <button data-act="sub" title="Add below">+</button>
+          <button data-act="kind" title="${item.task ? "Turn into a bullet point" : "Turn into a checkbox"}">${item.task ? "•" : "☐"}</button>
+          <button data-act="del" title="Delete">${icon("close")}</button>
         </span>`;
       ul.append(li);
     }
@@ -224,7 +224,7 @@
       const box = document.createElement("li");
       box.className = "td-sub";
       box.style.paddingLeft = parseInt(li.style.paddingLeft || 0) + 20 + "px";
-      box.innerHTML = '<input placeholder="Sous-élément…" maxlength="500">';
+      box.innerHTML = '<input placeholder="Sub-item…" maxlength="500">';
       li.after(box);
       const inp = box.querySelector("input");
       inp.focus();

@@ -142,7 +142,7 @@ impl Space {
         for n in self.nodes.iter_mut() {
             n.name = clean_name(&n.name);
             if n.name.is_empty() {
-                n.name = if n.kind == "folder" { "Dossier".into() } else { "Canal".into() };
+                n.name = if n.kind == "folder" { "Folder".into() } else { "Channel".into() };
             }
             n.color = clean_color(n.color.take());
             n.icon = clean_icon(n.icon.take());
@@ -164,13 +164,16 @@ impl Space {
             Some(g) => {
                 g.kind = "channel".into();
                 g.deleted = false;
+                if g.ts == 0 && g.name == "Général" {
+                    g.name = "General".into();
+                }
             }
             None => self.nodes.insert(
                 0,
                 Node {
                     id: GENERAL.into(),
                     kind: "channel".into(),
-                    name: "Général".into(),
+                    name: "General".into(),
                     parent: None,
                     order: 0.0,
                     color: None,
@@ -216,7 +219,7 @@ impl Space {
         self.nodes.push(Node {
             id: id.into(),
             kind: "channel".into(),
-            name: "Nouveau canal".into(),
+            name: "New channel".into(),
             parent: None,
             order,
             color: None,
@@ -251,7 +254,7 @@ impl Space {
                 let order = self.next_order(&parent);
                 self.nodes.push(Node {
                     id: new_id.clone(),
-                    name: if name.is_empty() { if kind == "folder" { "Nouveau dossier".into() } else { "Nouveau canal".into() } } else { name },
+                    name: if name.is_empty() { if kind == "folder" { "New folder".into() } else { "New channel".into() } } else { name },
                     kind,
                     parent,
                     order,
@@ -357,6 +360,7 @@ mod tests {
         let mut s = Space::default();
         s.sanitize();
         assert!(s.is_channel(GENERAL));
+        assert_eq!(s.name_of(GENERAL).as_deref(), Some("General"));
         assert!(s.apply(SpaceOp::Delete { id: GENERAL.into() }, 5, "x".into()).is_none());
     }
 

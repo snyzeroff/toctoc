@@ -1,7 +1,7 @@
 [package]
 name = "toctoc"
-version = "0.5.0"
-description = "Toc Toc — un ping entre un PC et un Mac"
+version = "0.6.0"
+description = "Toc Toc — ping and chat between a PC and a Mac"
 edition = "2021"
 
 [lib]

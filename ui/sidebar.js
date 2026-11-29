@@ -33,8 +33,8 @@ window.TocSidebar = (() => {
       this.renaming = null;
       el.innerHTML = `
         <div class="sb-head">
-          <span class="sb-label">Canaux</span>
-          <button class="sb-plus" title="Nouveau canal ou dossier">+</button>
+          <span class="sb-label">Channels</span>
+          <button class="sb-plus" title="New channel or folder">+</button>
         </div>
         <div class="sb-tree" role="tree"></div>`;
       this.tree = el.querySelector(".sb-tree");
@@ -131,7 +131,7 @@ window.TocSidebar = (() => {
 
     // ───────── créer, renommer, supprimer ─────────
     async create(kind, parent) {
-      const id = await op({ op: "create", kind, name: kind === "folder" ? "Nouveau dossier" : "Nouveau canal", parent });
+      const id = await op({ op: "create", kind, name: kind === "folder" ? "New folder" : "New channel", parent });
       if (!id) return;
       if (parent) this.closed.delete(parent);
       if (kind === "channel") await this.onSelect(id);
@@ -179,12 +179,12 @@ window.TocSidebar = (() => {
     confirmDelete(n) {
       const folder = n.kind === "folder";
       const text = folder
-        ? `Supprimer le dossier « ${esc(n.name)} » ? Ce qu'il contient remonte d'un niveau, rien n'est perdu.`
-        : `Supprimer le canal « ${esc(n.name)} » ? Ses messages seront effacés <b>chez vous deux</b>.`;
+        ? `Delete the folder “${esc(n.name)}”? Its contents move up one level, nothing is lost.`
+        : `Delete the channel “${esc(n.name)}”? Its messages will be deleted <b>for both of you</b>.`;
       const ov = document.createElement("div");
       ov.className = "draw-overlay sb-confirm";
       ov.innerHTML = `<div class="sb-dialog"><p>${text}</p>
-        <div class="sb-dialog-btns"><button class="chip" data-a="no">Annuler</button><button class="chip danger" data-a="yes">Supprimer</button></div></div>`;
+        <div class="sb-dialog-btns"><button class="chip" data-a="no">Cancel</button><button class="chip danger" data-a="yes">Delete</button></div></div>`;
       const close = () => ov.remove();
       ov.onclick = (e) => {
         const a = e.target.closest("button")?.dataset.a;
@@ -203,16 +203,17 @@ window.TocSidebar = (() => {
       const items = [];
       const parentForNew = n?.kind === "folder" ? n.id : null;
       if (!n || n.kind === "folder" || fromPlus) {
-        items.push(["channel", n?.kind === "folder" ? "Nouveau canal ici" : "Nouveau canal", () => this.create("channel", parentForNew)]);
-        items.push(["folder", n?.kind === "folder" ? "Nouveau dossier ici" : "Nouveau dossier", () => this.create("folder", parentForNew)]);
+        items.push(["channel", n?.kind === "folder" ? "New channel here" : "New channel", () => this.create("channel", parentForNew)]);
+        items.push(["folder", n?.kind === "folder" ? "New folder here" : "New folder", () => this.create("folder", parentForNew)]);
       }
       if (n) {
         if (items.length) items.push(["-"]);
-        items.push(["rename", "Renommer", () => this.rename(n.id)]);
-        items.push(["style", "Couleur et icône…", () => this.style(n, e)]);
+        items.push(["rename", "Rename", () => this.rename(n.id)]);
+        items.push(["style", "Colour and icon…", () => this.style(n, e)]);
+        items.push(["move", "Move to", null]);
         if (n.id !== "general") {
           items.push(["-"]);
-          items.push(["delete", n.kind === "folder" ? "Supprimer le dossier" : "Supprimer le canal", () => this.confirmDelete(n), true]);
+          items.push(["delete", n.kind === "folder" ? "Delete folder" : "Delete channel", () => this.confirmDelete(n), true]);
         }
       }
       const m = document.createElement("div");
@@ -225,10 +226,20 @@ window.TocSidebar = (() => {
         const b = document.createElement("button");
         b.textContent = label;
         if (danger) b.className = "danger";
-        b.onclick = () => {
-          m.remove();
-          fn();
-        };
+        if (key === "move") {
+          b.className = "has-sub";
+          b.innerHTML = label + '<span class="sub-arrow">›</span>';
+          const open = () => this.moveMenu(m, b, n);
+          b.onmouseenter = open;
+          b.onclick = open;
+        } else {
+          b.onmouseenter = () => document.querySelector(".sb-submenu")?.remove();
+          b.onclick = () => {
+            m.remove();
+            document.querySelector(".sb-submenu")?.remove();
+            fn();
+          };
+        }
         m.append(b);
       }
       document.body.append(m);
@@ -236,8 +247,10 @@ window.TocSidebar = (() => {
       m.style.left = Math.min(e.clientX, innerWidth - r.width - 8) + "px";
       m.style.top = Math.min(e.clientY, innerHeight - r.height - 8) + "px";
       const away = (ev) => {
-        if (!m.contains(ev.target)) {
+        const sub = document.querySelector(".sb-submenu");
+        if (!m.contains(ev.target) && !sub?.contains(ev.target)) {
           m.remove();
+          sub?.remove();
           removeEventListener("mousedown", away, true);
           removeEventListener("keydown", escKey, true);
         }
@@ -249,6 +262,59 @@ window.TocSidebar = (() => {
       });
     }
 
+    /** Sous-menu « Move to » : la racine et tous les dossiers (sauf lui-même et ce qu'il contient). */
+    moveMenu(menu, btn, n) {
+      document.querySelector(".sb-submenu")?.remove();
+      const inside = (id) => {
+        // id est-il n lui-même ou rangé sous n ?
+        let cur = this.node(id);
+        let guard = 0;
+        while (cur && guard++ < 20) {
+          if (cur.id === n.id) return true;
+          cur = cur.parent ? this.node(cur.parent) : null;
+        }
+        return false;
+      };
+      const sub = document.createElement("div");
+      sub.className = "sb-menu sb-submenu";
+      const add = (label, parent, depth, current) => {
+        const b = document.createElement("button");
+        b.style.paddingLeft = 10 + depth * 14 + "px";
+        b.innerHTML = label + (current ? '<span class="sub-check">✓</span>' : "");
+        if (current) b.classList.add("current");
+        b.onclick = () => {
+          sub.remove();
+          menu.remove();
+          if (!current) {
+            if (parent) {
+              this.closed.delete(parent);
+              store("toc-folders-closed", [...this.closed]);
+            }
+            op({ op: "move", id: n.id, parent, before: null });
+          }
+        };
+        sub.append(b);
+      };
+      add("Top level", null, 0, !n.parent);
+      const walk = (parent, depth) => {
+        for (const f of this.kids(parent).filter((k) => k.kind === "folder")) {
+          if (inside(f.id)) continue;
+          add((f.icon ? esc(f.icon) + " " : "📁 ") + esc(f.name), f.id, depth, n.parent === f.id);
+          walk(f.id, depth + 1);
+        }
+      };
+      walk(null, 1);
+      if (sub.children.length === 1) sub.insertAdjacentHTML("beforeend", '<div class="sub-empty">No folders yet</div>');
+      document.body.append(sub);
+      const mr = menu.getBoundingClientRect();
+      const br = btn.getBoundingClientRect();
+      const sr = sub.getBoundingClientRect();
+      let left = mr.right - 4;
+      if (left + sr.width > innerWidth - 8) left = mr.left - sr.width + 4;
+      sub.style.left = Math.max(8, left) + "px";
+      sub.style.top = Math.max(8, Math.min(br.top - 5, innerHeight - sr.height - 8)) + "px";
+    }
+
     // ───────── couleur et icône ─────────
     style(n, e) {
       document.querySelector(".sb-style")?.remove();
@@ -257,18 +323,18 @@ window.TocSidebar = (() => {
       let cur = { color: n.color || null, icon: n.icon || null };
       const draw = () => {
         p.innerHTML = `<div class="sb-style-title">${esc(n.name)}</div>
-          <div class="sb-style-label">Couleur</div>
+          <div class="sb-style-label">Colour</div>
           <div class="sb-colors">
-            <button data-color="" class="none${cur.color ? "" : " on"}" title="Par défaut"></button>
+            <button data-color="" class="none${cur.color ? "" : " on"}" title="Default"></button>
             ${COLORS.map((c) => `<button data-color="${c}" style="--c:${c}" class="${cur.color === c ? "on" : ""}"></button>`).join("")}
           </div>
-          <div class="sb-style-label">Icône</div>
+          <div class="sb-style-label">Icon</div>
           <div class="sb-emojis">
-            <button data-icon="" class="${cur.icon ? "" : "on"}" title="Par défaut">${n.kind === "folder" ? FOLDER_SVG : "#"}</button>
+            <button data-icon="" class="${cur.icon ? "" : "on"}" title="Default">${n.kind === "folder" ? FOLDER_SVG : "#"}</button>
             ${EMOJIS.map((i) => `<button data-icon="${i}" class="${cur.icon === i ? "on" : ""}">${i}</button>`).join("")}
           </div>
-          <div class="sb-style-own"><input maxlength="8" placeholder="ou tapez un emoji" value="${cur.icon && !EMOJIS.includes(cur.icon) ? esc(cur.icon) : ""}"></div>
-          <div class="sb-style-foot"><button class="pill-btn" data-done>Terminé</button></div>`;
+          <div class="sb-style-own"><input maxlength="8" placeholder="or type an emoji" value="${cur.icon && !EMOJIS.includes(cur.icon) ? esc(cur.icon) : ""}"></div>
+          <div class="sb-style-foot"><button class="pill-btn" data-done>Done</button></div>`;
         const own = p.querySelector(".sb-style-own input");
         own.onchange = () => apply({ icon: own.value.trim() || null });
         own.onkeydown = (ev) => ev.key === "Enter" && own.blur();
